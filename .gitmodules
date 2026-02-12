@@ -44,7 +44,7 @@
 	branch = master
 [submodule "plugins/network"]
 	path = plugins/network
-	url = https://github.com/coronalabs/submodule-plugins-network
+	url = https://github.com/yousaf-shah/submodule-plugins-network.git
 	branch = master
 [submodule "simulator-extensions/welcomescreen"]
 	path = simulator-extensions/welcomescreen

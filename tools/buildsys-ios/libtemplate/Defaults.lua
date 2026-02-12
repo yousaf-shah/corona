@@ -158,11 +158,23 @@ options.minVersion = MIN_VERSION_DEFAULT
 function M:updateFlags( minVersion )
 	assert( nil ~= minVersion )
 
+	local sdkType = self.options.sdkType or "iphoneos"
+	local versionMinFlag
+	if sdkType == "iphonesimulator" then
+		versionMinFlag = '-mios-simulator-version-min=' .. minVersion
+	elseif sdkType == "appletvsimulator" then
+		versionMinFlag = '-mtvos-simulator-version-min=' .. minVersion
+	elseif sdkType == "appletvos" then
+		versionMinFlag = '-mtvos-version-min=' .. minVersion
+	else
+		versionMinFlag = '-miphoneos-version-min=' .. minVersion
+	end
+
 	self.options.flags = {
 		'-ObjC',
 		'-all_load',
 		'-fobjc-link-runtime',
-		'-miphoneos-version-min=' .. minVersion,
+		versionMinFlag,
 		'-std=c++11',
 		'-stdlib=libc++',
 		'-Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @executable_path/Frameworks',
@@ -241,6 +253,7 @@ modernSlices = function ()
 	options.archSlices = {
 		iphonesimulator = {
 			"x86_64",
+			"arm64",
 		},
 		iphoneos = {
 			"arm64",
