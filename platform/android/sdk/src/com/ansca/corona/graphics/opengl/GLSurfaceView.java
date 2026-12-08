@@ -446,6 +446,19 @@ public class GLSurfaceView extends SurfaceView implements SurfaceHolder.Callback
     }
 
     /**
+     * Same as {@link #setEGLConfigChooser(int, int, int, int, int, int)}, but prefers a
+     * multisampled (MSAA) configuration with the given number of samples, which smooths the
+     * edges of drawn shapes. If the device offers no such configuration, the plain one is used,
+     * so asking for multisampling never stops the app from starting.
+     * A sample count of 0 or 1 means no multisampling.
+     */
+    public void setEGLConfigChooser(int redSize, int greenSize, int blueSize,
+            int alphaSize, int depthSize, int stencilSize, int sampleCount) {
+        setEGLConfigChooser(new ComponentSizeChooser(redSize, greenSize,
+                blueSize, alphaSize, depthSize, stencilSize, sampleCount));
+    }
+
+    /**
      * Inform the default EGLContextFactory and default EGLConfigChooser
      * which EGLContext client version to pick.
      * <p>Use this method to create an OpenGL ES 2.0-compatible context.
@@ -896,7 +909,7 @@ public class GLSurfaceView extends SurfaceView implements SurfaceHolder.Callback
 
         protected int[] mConfigSpec;
 
-        private int[] filterConfigSpec(int[] configSpec) {
+        protected int[] filterConfigSpec(int[] configSpec) {
             if (mEGLContextClientVersion != 2) {
                 return configSpec;
             }
@@ -920,6 +933,11 @@ public class GLSurfaceView extends SurfaceView implements SurfaceHolder.Callback
     private class ComponentSizeChooser extends BaseConfigChooser {
         public ComponentSizeChooser(int redSize, int greenSize, int blueSize,
                 int alphaSize, int depthSize, int stencilSize) {
+            this(redSize, greenSize, blueSize, alphaSize, depthSize, stencilSize, 0);
+        }
+
+        public ComponentSizeChooser(int redSize, int greenSize, int blueSize,
+                int alphaSize, int depthSize, int stencilSize, int sampleCount) {
             super(new int[] {
 					// Filter out OpenGL configs that do not meet the given minimum color quality.
                     EGL10.EGL_RED_SIZE, redSize,
@@ -944,7 +962,45 @@ public class GLSurfaceView extends SurfaceView implements SurfaceHolder.Callback
             mAlphaSize = alphaSize;
             mDepthSize = depthSize;
             mStencilSize = stencilSize;
+            mSampleCount = (sampleCount > 1) ? sampleCount : 0;
+            if (mSampleCount > 0) {
+                // Same filters as above, plus a multisample buffer with at least mSampleCount samples.
+                mMultisampleConfigSpec = filterConfigSpec(new int[] {
+                        EGL10.EGL_RED_SIZE, redSize,
+                        EGL10.EGL_GREEN_SIZE, greenSize,
+                        EGL10.EGL_BLUE_SIZE, blueSize,
+                        EGL10.EGL_ALPHA_SIZE, 0,
+                        EGL10.EGL_DEPTH_SIZE, depthSize,
+                        EGL10.EGL_STENCIL_SIZE, stencilSize,
+                        EGL10.EGL_CONFIG_CAVEAT, EGL10.EGL_NONE,
+                        EGL10.EGL_SAMPLE_BUFFERS, 1,
+                        EGL10.EGL_SAMPLES, mSampleCount,
+                        EGL10.EGL_NONE});
+            }
        }
+
+        @Override
+        public EGLConfig chooseConfig(EGL10 egl, EGLDisplay display) {
+            // Try a multisampled configuration first, if one was asked for.
+            if (mMultisampleConfigSpec != null) {
+                int[] numConfigs = new int[1];
+                if (egl.eglChooseConfig(display, mMultisampleConfigSpec, null, 0, numConfigs) && (numConfigs[0] > 0)) {
+                    EGLConfig[] configs = new EGLConfig[numConfigs[0]];
+                    if (egl.eglChooseConfig(display, mMultisampleConfigSpec, configs, configs.length, numConfigs)) {
+                        mChoosingMultisample = true;
+                        EGLConfig config = chooseConfig(egl, display, configs);
+                        mChoosingMultisample = false;
+                        if (config != null) {
+                            Log.i("Corona", "Using a " + findConfigAttrib(egl, display, config, EGL10.EGL_SAMPLES, 0) +
+                                    "x multisampled OpenGL surface");
+                            return config;
+                        }
+                    }
+                }
+                Log.i("Corona", "No multisampled OpenGL configuration available; drawing without multisampling");
+            }
+            return super.chooseConfig(egl, display);
+        }
 
         @Override
         public EGLConfig chooseConfig(EGL10 egl, EGLDisplay display, EGLConfig[] configs) {
@@ -974,6 +1030,11 @@ public class GLSurfaceView extends SurfaceView implements SurfaceHolder.Callback
 				// Select this EGL configuration if it is near the color size requirements.
 				int distance = Math.abs(red - mRedSize) + Math.abs(green - mGreenSize) +
 								Math.abs(blue - mBlueSize) + Math.abs(alpha - mAlphaSize);
+
+				// When multisampling, prefer the sample count asked for over larger (costlier) ones.
+				if (mChoosingMultisample) {
+					distance += Math.abs(findConfigAttrib(egl, display, config, EGL10.EGL_SAMPLES, 0) - mSampleCount);
+				}
 				if (distance < closestDistance) {
 					closestDistance = distance;
 					closestConfig = config;
@@ -1009,6 +1070,9 @@ public class GLSurfaceView extends SurfaceView implements SurfaceHolder.Callback
         protected int mAlphaSize;
         protected int mDepthSize;
         protected int mStencilSize;
+        private int mSampleCount;
+        private int[] mMultisampleConfigSpec;
+        private boolean mChoosingMultisample;
     }
 
     /**

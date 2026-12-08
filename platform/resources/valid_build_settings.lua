@@ -81,6 +81,7 @@ settings =
 		coronaWindowMovesWhenKeyboardAppears = false,
 		initialSystemUiVisibility = "",
 		edgeToEdge = false,
+		multisample = 4,  -- samples for a multisampled (anti-aliased) surface: 2, 4, 8 or 16
 		facebookAppId = "",  -- Both camel case and pascal case are accepted.
 		FacebookAppID = "",
 

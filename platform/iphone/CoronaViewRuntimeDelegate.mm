@@ -127,9 +127,19 @@ CoronaViewRuntimeDelegate::DidLoadConfig( const Runtime& sender, lua_State *L ) 
 	bool antialias = sender.GetDisplay().IsAntialiased();
 	if (antialias)
 	{
+#ifdef Rtt_MetalANGLE
+		// config.lua: application.content.multisample = true
+		// MetalANGLE renders into a 4x multisampled buffer and resolves it when presenting.
+		// Changing it releases the drawable surface and leaves no GL context current, and the
+		// runtime draws its first frame straight after loading, so make the context current again
+		// (this also recreates the surface, now multisampled).
+		fOwner.drawableMultisample = MGLDrawableMultisample4X;
+		[MGLContext setCurrentContext:fOwner.context forLayer:fOwner.glLayer];
+#else
 		// TODO: Re-enable once we get this working properly
 		// GLKView *view = fOwner;
 		// view.drawableMultisample = GLKViewDrawableMultisample4X;
+#endif
 	}
 }
 

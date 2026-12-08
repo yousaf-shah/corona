@@ -49,6 +49,15 @@ public class CoronaGLSurfaceView extends GLSurfaceView {
 	 * @param context Reference to the context. Cannot be null.
 	 */
 	public CoronaGLSurfaceView(android.content.Context context, com.ansca.corona.CoronaRuntime runtime, boolean isCoronaKit, boolean wantsDepthBuffer, boolean wantsStencilBuffer) {
+		this(context, runtime, isCoronaKit, wantsDepthBuffer, wantsStencilBuffer, 0);
+	}
+
+	/**
+	 * @param multisampleCount Number of samples for a multisampled (anti-aliased) surface, which smooths
+	 *                         the edges of shapes, e.g. 4. 0 or 1 for none. Falls back to a plain surface
+	 *                         if the device offers no multisampled one.
+	 */
+	public CoronaGLSurfaceView(android.content.Context context, com.ansca.corona.CoronaRuntime runtime, boolean isCoronaKit, boolean wantsDepthBuffer, boolean wantsStencilBuffer, int multisampleCount) {
 		super(context);
 
 		// Validate.
@@ -146,7 +155,7 @@ public class CoronaGLSurfaceView extends GLSurfaceView {
 		int depthSize = wantsDepthBuffer ? 16 : 0;
 		int stencilSize = wantsStencilBuffer ? 8 : 0;
 
-		setEGLConfigChooser(8, 8, 8, 8, depthSize, stencilSize);
+		setEGLConfigChooser(8, 8, 8, 8, depthSize, stencilSize, multisampleCount);
 
 		// Attach the renderer to the surface.
 		fRenderer = new CoronaRenderer(this, runtime, isCoronaKit);

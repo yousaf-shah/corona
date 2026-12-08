@@ -98,6 +98,7 @@ local facebookAppId = false
 local coronaWindowMovesWhenKeyboardAppears = false
 local initialSystemUiVisibility = nil
 local edgeToEdge = false
+local multisample = false
 local allowAppsReadOnlyAccessToFiles = true
 local strings = {}
 local apkFiles = { "...NONE..." } -- necessary due to the way ant treats empty filelists
@@ -546,6 +547,14 @@ if "table" == type(buildSettings) then
 			edgeToEdge = buildSettings.android.edgeToEdge
 		end
 
+		-- Fetch the "multisample" setting: true for a 4x multisampled drawing surface, or a sample
+		-- count (2, 4, 8 or 16). Off unless set.
+		if type(buildSettings.android.multisample) == "boolean" then
+			multisample = buildSettings.android.multisample and 4 or false
+		elseif type(buildSettings.android.multisample) == "number" and buildSettings.android.multisample > 1 then
+			multisample = math.floor(buildSettings.android.multisample)
+		end
+
 		-- Fetch a flag indicating if Corona's FileContentProvider should provide public read-only access to files.
 		if type(buildSettings.android.allowAppsReadOnlyAccessToFiles) == "boolean" then
 			allowAppsReadOnlyAccessToFiles = buildSettings.android.allowAppsReadOnlyAccessToFiles
@@ -738,6 +747,13 @@ if edgeToEdge then
 	stringBuffer = '<meta-data android:name="edgeToEdge" android:value="true" />'
 end
 manifestKeys.USER_EDGE_TO_EDGE = stringBuffer
+
+-- Create a meta-data tag for a multisampled (anti-aliased) drawing surface, only when opted in.
+stringBuffer = ""
+if multisample then
+	stringBuffer = '<meta-data android:name="multisample" android:value="' .. tostring(multisample) .. '" />'
+end
+manifestKeys.USER_MULTISAMPLE = stringBuffer
 
 -- Create a "largeHeap" application tag attribute if set.
 stringBuffer = ""

@@ -210,6 +210,7 @@ public class CoronaActivity extends Activity {
 		// Fetch this activity's meta-data from the manifest.
 		boolean isKeyboardAppPanningEnabled = false, wantsDepthBuffer = false, wantsStencilBuffer = false;
 		boolean edgeToEdge = false;
+		int multisampleCount = 0;
 		try {
 			android.content.pm.ApplicationInfo applicationInfo;
 			applicationInfo = getPackageManager().getApplicationInfo(
@@ -225,6 +226,14 @@ public class CoronaActivity extends Activity {
 				isKeyboardAppPanningEnabled =
 						activityInfo.metaData.getBoolean("coronaWindowMovesWhenKeyboardAppears");
 				edgeToEdge = activityInfo.metaData.getBoolean("edgeToEdge");
+				// "multisample" is a sample count (e.g. 4); "true" (older manifests, hand-written) means 4.
+				Object multisample = activityInfo.metaData.get("multisample");
+				if (multisample instanceof Integer) {
+					multisampleCount = (Integer)multisample;
+				}
+				else if (Boolean.TRUE.equals(multisample)) {
+					multisampleCount = 4;
+				}
 			}
 		}
 		catch (Exception ex) {
@@ -268,7 +277,7 @@ public class CoronaActivity extends Activity {
 		CoronaEnvironment.setCoronaActivity(this);
 
 		// Create our CoronaRuntime, which also initializes the native side of the CoronaRuntime.
-		fCoronaRuntime = new CoronaRuntime(this, false, wantsDepthBuffer, wantsStencilBuffer);
+		fCoronaRuntime = new CoronaRuntime(this, false, wantsDepthBuffer, wantsStencilBuffer, multisampleCount);
 
 		// Set initialSystemUiVisibility before splashScreen comes up
 		try {
