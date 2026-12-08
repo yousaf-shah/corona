@@ -107,6 +107,12 @@ PlatformBitmapTexture::GetFilter() const
 	return RenderTypes::Convert( fBitmap.GetMagFilter() );
 }
 
+bool
+PlatformBitmapTexture::IsMipmapped() const
+{
+	return RenderTypes::kLinearMipmapTextureFilter == fBitmap.GetMinFilter();
+}
+
 Texture::Wrap
 PlatformBitmapTexture::GetWrapX() const
 {

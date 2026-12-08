@@ -57,6 +57,12 @@ Texture::GetWrapY() const
 	return kClampToEdge;
 }
 
+bool
+Texture::IsMipmapped() const
+{
+	return false;
+}
+
 size_t 
 Texture::GetSizeInBytes() const
 {

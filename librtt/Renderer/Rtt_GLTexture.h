@@ -18,6 +18,8 @@
 namespace Rtt
 {
 
+class Texture;
+
 // ----------------------------------------------------------------------------
 
 class GLTexture : public GPUResource
@@ -27,6 +29,9 @@ class GLTexture : public GPUResource
 		typedef GLTexture Self;
 
 	public:
+		GLTexture();
+
+	public:
 		virtual void Create( CPUResource* resource );
 		virtual void Update( CPUResource* resource );
 		virtual void Destroy();
@@ -34,8 +39,13 @@ class GLTexture : public GPUResource
 
 		virtual GLuint GetName();
 private:
+	void ApplyMinFilter( const Texture& texture, U32 w, U32 h );
+	void GenerateMipmaps( const Texture& texture );
+
+private:
 	GLint fCachedFormat;
 	unsigned long fCachedWidth, fCachedHeight;
+	bool fMipmapped;
 };
 
 // ----------------------------------------------------------------------------

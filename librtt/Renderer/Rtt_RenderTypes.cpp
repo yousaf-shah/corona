@@ -559,6 +559,7 @@ RenderTypes::BlendEquationForString( const char *str )
 
 static const char kLinearTextureFilterKey[] = "linear";
 static const char kNearestTextureFilterKey[] = "nearest";
+static const char kLinearMipmapTextureFilterKey[] = "linearMipmap";
 
 RenderTypes::TextureFilter
 RenderTypes::TextureFilterForString( const char *str )
@@ -570,6 +571,10 @@ RenderTypes::TextureFilterForString( const char *str )
 		if ( 0 == strcmp( str, kNearestTextureFilterKey ) )
 		{
 			result = kNearestTextureFilter;
+		}
+		else if ( 0 == strcmp( str, kLinearMipmapTextureFilterKey ) )
+		{
+			result = kLinearMipmapTextureFilter;
 		}
 	}
 
@@ -585,6 +590,9 @@ RenderTypes::StringForTextureFilter( TextureFilter filter )
 	{
 		case kNearestTextureFilter:
 			result = kNearestTextureFilterKey;
+			break;
+		case kLinearMipmapTextureFilter:
+			result = kLinearMipmapTextureFilterKey;
 			break;
 		default:
 			break;
@@ -673,6 +681,7 @@ RenderTypes::Convert( RenderTypes::TextureFilter filter )
 			result = Texture::kNearest;
 			break;
 		case RenderTypes::kLinearTextureFilter:
+		case RenderTypes::kLinearMipmapTextureFilter: // mipmaps only apply to minification; see Texture::IsMipmapped()
 			result = Texture::kLinear;
 			break;
 		default:

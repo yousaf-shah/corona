@@ -17,6 +17,9 @@
 
 #include "Rtt_Profiling.h"
 
+#include <stdio.h>
+#include <string.h>
+
 // ----------------------------------------------------------------------------
 
 #define ENABLE_DEBUG_PRINT    0
@@ -84,6 +87,64 @@ namespace /*anonymous*/
         }
     }
 
+    bool isPowerOfTwo( U32 x )
+    {
+        return x && !( x & ( x - 1 ) );
+    }
+
+#if defined( Rtt_OPENGLES )
+    // Whole-token match in a space-separated GL_EXTENSIONS string
+    bool hasExtension( const char *extensions, const char *name )
+    {
+        if ( ! extensions || ! name ) { return false; }
+
+        const size_t len = strlen( name );
+        for ( const char *p = strstr( extensions, name ); p; p = strstr( p + len, name ) )
+        {
+            const bool startsToken = ( p == extensions || ' ' == p[-1] );
+            const bool endsToken = ( '\0' == p[len] || ' ' == p[len] );
+            if ( startsToken && endsToken ) { return true; }
+        }
+        return false;
+    }
+#endif
+
+    // Can this context build and sample mipmaps for a non-power-of-two texture?
+    // Desktop GL 2.0+, OpenGL ES 3 and WebGL 2 always can. OpenGL ES 2 and WebGL 1
+    // need GL_OES_texture_npot: without it such a texture is incomplete and draws black.
+    bool supportsNonPowerOfTwoMipmaps()
+    {
+#if defined( Rtt_OPENGLES )
+        static int sSupported = -1;
+        if ( sSupported < 0 )
+        {
+            int major = 0;
+            const char *version = (const char *)glGetString( GL_VERSION );
+            if ( version )
+            {
+                // e.g. "OpenGL ES 3.2 ..." or "OpenGL ES 3.0 (WebGL 2.0)"
+                const char *es = strstr( version, "OpenGL ES " );
+                if ( es ) { sscanf( es + strlen( "OpenGL ES " ), "%d", & major ); }
+            }
+            const char *extensions = (const char *)glGetString( GL_EXTENSIONS );
+            sSupported = ( major >= 3 || hasExtension( extensions, "GL_OES_texture_npot" ) ) ? 1 : 0;
+        }
+        return sSupported > 0;
+#else
+        return true;
+#endif
+    }
+
+    bool canGenerateMipmaps()
+    {
+#if defined( __glew_h__ )
+        // GLEW loads glGenerateMipmap at runtime (OpenGL 3.0 or ARB_framebuffer_object)
+        return NULL != glGenerateMipmap;
+#else
+        return true;
+#endif
+    }
+
     GLenum convertWrapToken( Texture::Wrap wrap )
     {
         GLenum result = GL_CLAMP_TO_EDGE;
@@ -106,6 +167,66 @@ namespace Rtt
 {
 
 // ----------------------------------------------------------------------------
+
+GLTexture::GLTexture()
+:   fCachedFormat( 0 ),
+    fCachedWidth( 0 ),
+    fCachedHeight( 0 ),
+    fMipmapped( false )
+{
+}
+
+// Sets GL_TEXTURE_MIN_FILTER for the bound texture, using mipmaps when the texture
+// asks for them and this context can build them for a w x h texture.
+void
+GLTexture::ApplyMinFilter( const Texture& texture, U32 w, U32 h )
+{
+    GLenum minFilter;
+    GLenum magFilter;
+    getFilterTokens( texture.GetFilter(), minFilter, magFilter );
+
+    fMipmapped = texture.IsMipmapped()
+        && ! texture.IsTarget()
+        && canGenerateMipmaps()
+        && ( ( isPowerOfTwo( w ) && isPowerOfTwo( h ) ) || supportsNonPowerOfTwoMipmaps() );
+
+    if ( fMipmapped )
+    {
+        minFilter = GL_LINEAR_MIPMAP_LINEAR;
+    }
+
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, minFilter );
+    GL_CHECK_ERROR();
+}
+
+// Rebuilds the mipmap chain of the bound texture from level 0.
+// Must follow every upload, since glTexImage2D/glTexSubImage2D only write level 0.
+void
+GLTexture::GenerateMipmaps( const Texture& texture )
+{
+    if ( ! fMipmapped )
+    {
+        return;
+    }
+
+    // Clear errors left by earlier calls (release builds never read them),
+    // so the check below only sees what glGenerateMipmap reports.
+    for ( int i = 0; i < 8 && GL_NO_ERROR != glGetError(); i++ ) {}
+
+    glGenerateMipmap( GL_TEXTURE_2D );
+
+    if ( GL_NO_ERROR != glGetError() )
+    {
+        // The driver would not build mipmaps for this texture (e.g. its format).
+        // Go back to plain filtering so it never samples as incomplete (black).
+        GLenum minFilter;
+        GLenum magFilter;
+        getFilterTokens( texture.GetFilter(), minFilter, magFilter );
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, minFilter );
+        fMipmapped = false;
+        GL_LOG_ERROR( "glGenerateMipmap failed; using plain filtering for this texture" );
+    }
+}
 
 GLint CalculateOptimalAlignment(U32 width, GLenum format)
 {
@@ -170,7 +291,7 @@ GLTexture::Create( CPUResource* resource )
     getFilterTokens( texture->GetFilter(), minFilter, magFilter );
 
     glBindTexture( GL_TEXTURE_2D, name );
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, minFilter );
+    ApplyMinFilter( * texture, texture->GetWidth(), texture->GetHeight() );
     glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, magFilter );
     GL_CHECK_ERROR();
 
@@ -200,6 +321,8 @@ GLTexture::Create( CPUResource* resource )
         // It is valid to pass a NULL pointer, so allocation is done either way
         glTexImage2D( GL_TEXTURE_2D, 0, internalFormat, w, h, 0, format, type, data );
         GL_CHECK_ERROR();
+
+        GenerateMipmaps( * texture );
         
         fCachedFormat = internalFormat;
         fCachedWidth = w;
@@ -241,12 +364,16 @@ GLTexture::Update( CPUResource* resource )
         }
         else
         {
+            // Size may have changed whether mipmaps are possible (power-of-two rule)
+            ApplyMinFilter( * texture, w, h );
             glTexImage2D( GL_TEXTURE_2D, 0, internalFormat, w, h, 0, format, type, data );
             fCachedFormat = internalFormat;
             fCachedWidth = w;
             fCachedHeight = h;
         }
         GL_CHECK_ERROR();
+
+        GenerateMipmaps( * texture );
     }
     texture->ReleaseData();
 }

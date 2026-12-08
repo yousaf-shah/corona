@@ -128,6 +128,7 @@ class RenderTypes
 		{
 			kLinearTextureFilter = 0,
 			kNearestTextureFilter,
+			kLinearMipmapTextureFilter, // minification only; magnification treats it as linear
 
 			kNumTextureFilters
 		}

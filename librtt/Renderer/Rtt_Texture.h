@@ -83,6 +83,12 @@ class Texture : public CPUResource
 		virtual U32 GetHeight() const = 0;
 		virtual Format GetFormat() const = 0;
 		virtual Filter GetFilter() const = 0;
+
+		// True when minification should sample a mipmap chain (GL_LINEAR_MIPMAP_LINEAR).
+		// GetFilter() still decides magnification. Renderers that cannot build
+		// mipmaps for a texture ignore this and use GetFilter() for both.
+		virtual bool IsMipmapped() const;
+
 		virtual Wrap GetWrapX() const;
 		virtual Wrap GetWrapY() const;
 		virtual size_t GetSizeInBytes() const;

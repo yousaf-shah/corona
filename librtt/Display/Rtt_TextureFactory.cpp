@@ -503,6 +503,13 @@ TextureFactory::Create(
 	PlatformBitmap *pBitmap =
 		fDisplay.GetRuntime().Platform().CreateBitmapMask( str, font, w, h, alignment, baselineOffset );
 
+	// Text follows the default min filter so it can be mipmapped like images.
+	// (Text has always kept linear magnification, so the mag filter is left alone.)
+	if ( pBitmap )
+	{
+		pBitmap->SetMinFilter( fDisplay.GetDefaults().GetMinTextureFilter() );
+	}
+
 	return SharedPtr< TextureResource >( TextureResourceBitmap::Create( * this, pBitmap, false ) );
 }
 

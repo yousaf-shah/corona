@@ -143,7 +143,13 @@ TextureResourceExternal::Create(TextureFactory& factory,
 									ExternalBitmap(callbacks, callbacksContext));
 	
 	bitmap->SetMagFilter( display.GetDefaults().GetMagTextureFilter() );
-	bitmap->SetMinFilter( display.GetDefaults().GetMinTextureFilter() );
+	RenderTypes::TextureFilter minFilter = display.GetDefaults().GetMinTextureFilter();
+	if ( RenderTypes::kLinearMipmapTextureFilter == minFilter )
+	{
+		// External textures can change every frame; rebuilding mipmaps each time is not worth it.
+		minFilter = RenderTypes::kLinearTextureFilter;
+	}
+	bitmap->SetMinFilter( minFilter );
 	bitmap->SetWrapX( display.GetDefaults().GetTextureWrapX() );
 	bitmap->SetWrapY( display.GetDefaults().GetTextureWrapY() );
 	

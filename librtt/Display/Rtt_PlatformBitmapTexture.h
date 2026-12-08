@@ -41,6 +41,7 @@ class PlatformBitmapTexture : public Texture
 		virtual U32 GetHeight() const;
 		virtual Format GetFormat() const;
 		virtual Filter GetFilter() const;
+		virtual bool IsMipmapped() const;
 		virtual Wrap GetWrapX() const;
 		virtual Wrap GetWrapY() const;
 		virtual size_t GetSizeInBytes() const;
